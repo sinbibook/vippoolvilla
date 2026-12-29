@@ -98,7 +98,8 @@
     var prop = this.getProperty();
     var address = this.cleanText(prop.address);
 
-    var guide = this.cleanText(prop.usageGuide);
+    // ⚠️ usageGuide 뒤에 붙는 채널 문구 블록은 걷어낸다 (base-mapper stripChannelBlocks)
+    var guide = this.cleanText(this.stripChannelBlocks(prop.usageGuide));
     if (!guide) {
       guide = [this.cleanText(prop.checkInOutInfo), this.cleanText(prop.reservationGuide)]
         .filter(Boolean)

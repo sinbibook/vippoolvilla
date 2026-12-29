@@ -944,6 +944,7 @@
   display: block;
   font-family: var(--font-ko-main), arial, helvetica, 'Malgun Gothic', dotum, sans-serif;
 }
+/* 시설명 — 한글 메인폰트 (2026-12-14, 예전엔 영문 메인폰트) */
 .main_special .swiper-slide .txt_box strong {
   font-size: 26px;
   line-height: 1.15;
@@ -951,7 +952,7 @@
   font-weight: 400;
   display: block;
   color: #444;
-  font-family: var(--font-en-main), 'Times New Roman', serif;
+  font-family: var(--font-ko-main), sans-serif;
 }
 .main_special .swiper-slide .txt_box p {
   font-size: 15px;
@@ -3857,8 +3858,8 @@
    customFields.footer.ruralStayMark 가 있을 때만 매퍼가 노출한다(마크업 기본 숨김).
    푸터에 로고가 없어 푸터 맨 위(전화번호 위)에 독립된 줄로 둔다.
    정렬은 푸터 텍스트를 따른다 — 데스크톱 가운데, 640px 이하 왼쪽.
-   표시마크 이미지는 세로형(마크 + 신고번호 박스)이라 폭을 고정(PC 180px / 모바일 160px)하고 높이는 비율에 맡긴다.
-   신고번호가 읽히도록 모바일에서도 160px 아래로 줄이지 않는다. */
+   표시마크 이미지는 세로형(마크 + 신고번호 박스)이라 폭을 91px 로 고정(PC·모바일 같음)하고 높이는 비율에 맡긴다.
+   (2026-11 요청 `flex: 0 91px` — 예전엔 PC 180px / 모바일 160px) */
 .footer_wrap .footer .ft_rural_stay_mark_wrap {
   display: flex;
   justify-content: center;
@@ -3868,18 +3869,12 @@
 }
 .footer_wrap .footer .ft_rural_stay_mark {
   display: block;
-  width: 180px;
+  width: 91px;
   min-width: 0;
-  flex: 0 1 180px;
+  flex: 0 1 91px;
   height: auto;
   max-width: 100%;
   object-fit: contain;
-}
-@media only screen and (max-width: 640px) {
-  .footer_wrap .footer .ft_rural_stay_mark {
-    width: 160px;
-    flex-basis: 160px;
-  }
 }
 @media only screen and (max-width: 640px) {
   .footer_wrap .footer .ft_rural_stay_mark_wrap {
