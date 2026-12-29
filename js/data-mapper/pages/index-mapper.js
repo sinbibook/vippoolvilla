@@ -21,7 +21,7 @@
     var section = landingPage && landingPage.sections && landingPage.sections[0];
     if (!section || section.enabled !== true) return false;
 
-    return !isFromSameSite() && !isFromLinkedProperty(section);
+    return !isFromSameSite() && !isFromAdminPreview() && !isFromLinkedProperty(section);
   }
 
   function getReferrerUrl() {
@@ -35,6 +35,13 @@
   function isFromSameSite() {
     var ref = getReferrerUrl();
     return !!ref && ref.origin === window.location.origin;
+  }
+
+  // 어드민 미리보기 사이트(템플릿 미리보기)의 랜딩 카드를 눌러 온 경우.
+  // 미리보기에서도 카드는 실제 사이트 랜딩처럼 그 숙소 홈으로 가야 하므로 랜딩을 건너뛴다.
+  function isFromAdminPreview() {
+    var ref = getReferrerUrl();
+    return !!ref && normalizeHost(ref.host) === 'sinbibook.github.io';
   }
 
   // 크로스 도메인 referrer 는 브라우저 기본 정책상 origin 만 오므로 호스트로만 비교한다 (www. 유무는 무시).
@@ -211,8 +218,9 @@
   // MAPPER: hero → .main_visual
   //
   // .visual_txt 는 strong(대제목) + p(설명) 2줄이다.
-  // 대제목은 `Welcome to {영문 숙소명}` 형태의 장식 문구라 em 만 매핑하고
-  // 앞 단어는 HTML 에 고정으로 둔다 (mapPropertyNames 가 채운다).
+  // 대제목은 `Welcome to {em}` 형태라 em 만 매핑하고 앞 단어는 HTML 에 고정으로 둔다.
+  // em = hero.title(「메인 소개 섹션 > 섹션 타이틀」), 비면 영문 숙소명 (2026-12-14).
+  // 크롤러는 hero.title 을 비워 보내므로 임포트분은 영문 숙소명 그대로다.
   //
   // 설명은 폴백 없이 hero.description 만 쓴다.
   // (property.subtitle 로 폴백하면 백오피스에서 의도적으로 비운 값을 되살린다)
@@ -224,6 +232,10 @@
     var self = this;
     var hero = this.getSection().hero || {};
     var images = this.blockImages('hero');
+    // 이 줄은 한 줄 고정(line-height 0.66, 넘치면 fitHeroName 이 축소)이라 줄바꿈은 공백으로 편다.
+    var heroTitle =
+      this.cleanText(hero.title).replace(/\s+/g, ' ') || this.getPropertyNameEn();
+    setAllText('[data-index-hero-title]', heroTitle);
 
     document.querySelectorAll('[data-index-hero-description]').forEach(function (el) {
       el.innerHTML = self.nl2br(self.cleanText(hero.description) || '');
@@ -397,7 +409,7 @@
   //   iframe(어드민 프리뷰)·내부 이동은 JSON 을 읽기 전에 바로 건너뛴다 (어차피 랜딩으로 안 보낸다).
   (function earlyLandingGate() {
     if (window.top !== window.self) return;
-    if (isFromSameSite()) return;
+    if (isFromSameSite() || isFromAdminPreview()) return;
 
     var reveal = window.__tplReveal;
     var decided = false;

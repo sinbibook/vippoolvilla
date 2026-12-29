@@ -403,7 +403,7 @@
   HeaderFooterMapper.prototype.mapRuralStayMark = function () {
     var footer = this.getCustomFields().footer || {};
     var marks = Array.isArray(footer.ruralStayMarks)
-      ? footer.ruralStayMarks.slice(0, 2)
+      ? footer.ruralStayMarks.slice(0, 3)
       : [footer.ruralStayMark];
     var hasMark = marks.some(function (mark) { return mark && mark.url; });
 

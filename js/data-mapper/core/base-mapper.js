@@ -282,6 +282,35 @@
     return s + (this.hasFinalConsonant(s) ? parts[0] : parts[1]);
   };
 
+  // 이용안내에서 채널 전용 블록 걷어내기
+  //
+  // 어드민은 블록정보 탭의 켜진 블록을 `[블록명]\n내용` 으로 이어 붙여 `property.usageGuide` 를 만든다.
+  // 2026-12-04 에 생긴 Trip 채널 문구 블록 4개(info_intro 소개 · info_resv 예약안내 ·
+  // info_traffic 교통정보 · info_etc_airbnb 시설안내(에어비앤비))도 어드민이 채널 전용으로
+  // 빼지 않아 이용안내 뒤에 붙는다. 내용이 앞 블록(입퇴실 · 인원추가 · 바베큐 · 애견)을
+  // 통째로 되풀이해서 홈페이지 이용안내가 두세 번 중복으로 보였다(2026-12-07 강릉 수와래).
+  // ⚠️ 블록 머리(`[블록명]`)는 첫 줄이거나 빈 줄 바로 다음 줄이다 — 블록 안 소제목
+  //    (`[주변관광지]` 처럼 머리 바로 아래 붙은 줄)은 머리로 보지 않는다.
+  // ⚠️ 다 걷어내 비면 '' 를 돌려줘 호출부 firstText 가 다음 폴백으로 넘어가게 한다.
+  var CHANNEL_BLOCK_TITLES = ['소개', '예약안내', '교통정보', '시설안내(에어비앤비)'];
+  BaseDataMapper.prototype.stripChannelBlocks = function (value) {
+    if (value === null || value === undefined) return value;
+    var lines = String(value).replace(/\r\n?/g, '\n').split('\n');
+    var out = [];
+    var skipping = false;
+    for (var i = 0; i < lines.length; i++) {
+      var m = /^\[(.+)\]$/.exec(lines[i].trim());
+      if (m && (i === 0 || lines[i - 1].trim() === '')) {
+        skipping = CHANNEL_BLOCK_TITLES.indexOf(m[1].trim()) !== -1;
+      }
+      if (!skipping) out.push(lines[i]);
+    }
+    return out
+      .join('\n')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+  };
+
   // ── 텍스트 정규화 ───────────────────────────────────────
   // 백오피스에서 빈 값이 공백 한 칸(' ')으로 내려오는 경우가 흔하다.
   // 그대로 두면 truthy 라서 폴백이 동작하지 않으므로, 공백만 있는 값은 '' 로 본다.
@@ -537,9 +566,22 @@
   // 외경은 property.images[0].exterior(적재 후) 와 customFields.property.images(평탄형) 둘 다 본다.
   var VIEW_BANNER_MARKS = ['view_banner', 'view_banner_bg', 'about_banner'];
 
+  // 사본(description 이 마커 하나뿐)의 마커. 사본이 아니면 빈 문자열 — 일반 외경 목록에서 뺄 때 쓴다
   BaseDataMapper.prototype.getViewBannerMark = function (img) {
     var d = this.cleanText(img && img.description);
     return VIEW_BANNER_MARKS.indexOf(d) >= 0 ? d : '';
+  };
+
+  // 원본 표시 — 크롤러가 원본 목록에 있는 컷이면 사본 대신 그 원본 description 에 `@{mark}` 를 단다
+  // (2026-12-01~, 백오피스에 같은 사진이 겹쳐 보이던 문제). 공백으로 여러 개가 붙을 수 있다.
+  BaseDataMapper.prototype.hasAttachedMark = function (img, mark) {
+    var d = String((img && img.description) || '');
+    return new RegExp('(?:^|\\s)@' + mark + '(?::\\d+)?(?=\\s|$)').test(d);
+  };
+
+  // 사본이든 원본 표시든 mark 가 붙었나 — 그 자리에 쓸 사진을 고를 때 쓴다
+  BaseDataMapper.prototype.hasViewBannerMark = function (img, mark) {
+    return this.getViewBannerMark(img) === mark || this.hasAttachedMark(img, mark);
   };
 
   // mark 가 붙은 선택된 외경 사진 URL. 없으면 빈 문자열 (호출부가 종전 규칙으로 폴백한다)
@@ -554,7 +596,7 @@
     ];
     for (var i = 0; i < sources.length; i++) {
       var hit = this.getSelectedImages(sources[i]).filter(function (img) {
-        return self.getViewBannerMark(img) === mark;
+        return self.hasViewBannerMark(img, mark);
       })[0];
       if (hit && hit.url) return hit.url;
     }
@@ -778,13 +820,19 @@
   // 마커가 없거나 선택 해제됐으면 시설 사진 첫 장으로 떨어진다.
   var SPECIAL_CARD_MARK = 'special_card';
 
-  BaseDataMapper.prototype.isSpecialCardImage = function (img) {
+  // 카드 전용 사본인가 (description 이 `special_card` 하나뿐)
+  BaseDataMapper.prototype.isSpecialCardCopy = function (img) {
     return this.cleanText(img && img.description) === SPECIAL_CARD_MARK;
   };
 
-  // 시설 상세에 쓰는 사진인가 — 카드 전용 사본(special_card)을 뺀다
+  // 카드 컷인가 — 사본이거나, 원본 사진에 `@special_card` 표시가 붙었거나
+  BaseDataMapper.prototype.isSpecialCardImage = function (img) {
+    return this.isSpecialCardCopy(img) || this.hasAttachedMark(img, SPECIAL_CARD_MARK);
+  };
+
+  // 시설 상세에 쓰는 사진인가 — 카드 전용 사본만 뺀다(원본 표시가 붙은 사진은 남긴다)
   BaseDataMapper.prototype.isFacilityPhoto = function (img) {
-    return !this.isSpecialCardImage(img);
+    return !this.isSpecialCardCopy(img);
   };
 
   BaseDataMapper.prototype.getSpecialCardImage = function (facility) {
